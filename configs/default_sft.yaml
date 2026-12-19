@@ -1,0 +1,52 @@
+# 在项目根目录运行：python src/train_sft.py --config configs/default_sft.yaml
+# 接入新领域：复制本文件，改数据路径和 system 即可，脚本不用动
+
+# 基座模型：模型名或本地目录
+model: models/Qwen2.5-0.5B-Instruct
+# system：默认角色设定，作为对话的第一条 system 轮次
+# 样本自带 system 时优先用样本的；留空则不加 system 轮次
+system: ""
+
+data:
+  # 训练集，Alpaca 格式 JSONL
+  train_file: data/train.jsonl
+  # 评测集，Alpaca 格式 JSONL，用来算 eval_loss
+  eval_file: data/eval.jsonl
+  # 序列长度上限，超出部分截断
+  max_length: 1024
+
+lora:
+  # LoRA 秩，越大可调容量越多
+  r: 16
+  # LoRA 缩放系数，常取 r 的 2 倍
+  lora_alpha: 32
+  # LoRA 权重上的 dropout
+  lora_dropout: 0.05
+  # 注入 LoRA 的线性层
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+# train 下的字段原样传给 trl.SFTConfig，可按需增删
+train:
+  # 训练产物目录，adapter 存到 <output_dir>/adapter
+  output_dir: checkpoints/demo
+  # 训练轮数
+  num_train_epochs: 3
+  # 每张卡的 batch size
+  per_device_train_batch_size: 4
+  # 梯度累积步数，有效 batch = batch size × 累积步数
+  gradient_accumulation_steps: 2
+  # 学习率，LoRA 常用 1e-4 ~ 2e-4
+  learning_rate: 1.0e-4
+  # 评测间隔
+  eval_strategy: epoch
+  # checkpoint 保存间隔
+  save_strategy: epoch
+  # 每几步打印一次训练日志
+  logging_steps: 5
+  # 不接入 wandb 等外部实验记录工具
+  report_to: none
+  # 是否只用 CPU 训练，有 GPU 时保持 false
+  use_cpu: false
+  # 是否用 bfloat16，需要 Ampere 及以上显卡
+  bf16: false
+  # 不支持 bf16 的显卡（如 T4）加一行 fp16: true
